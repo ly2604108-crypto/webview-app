@@ -241,7 +241,7 @@ class MainActivity : AppCompatActivity() {
                 isLoadingAd = false
                 progressLoading.visibility = View.GONE
                 rewardedAd = null
-                tvStatus.text = "تعذر التحميل (${error.code}): ${error.message}"
+                tvStatus.text = "كود الخطأ: ${error.code}\nالمصدر: ${error.domain}\nالتفاصيل: ${error.message}"
                 scheduleRetry()
             }
         })
