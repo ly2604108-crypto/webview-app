@@ -42,8 +42,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     // استبدل هذه القيم بمعرّفات Unity Ads الخاصة بك
-    private val unityGameId = "YOUR_UNITY_GAME_ID"
-    private val placementId = "Rewarded_Android"
+    private val unityGameId = "800559516"
+    private val placementId = "BP_Rewarded_Android"
     private val testMode = false
 
     private val dailyLimit = 10
