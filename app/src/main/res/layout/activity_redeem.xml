@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/tvRedeemBalance"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="الرصيد الحالي: 0"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center"
+        android:text="الحد الأدنى للاستبدال: 100 نقطة. اربط هذه الشاشة لاحقاً بقاعدة بيانات أو قناة تواصل لإتمام الطلبات."
+        android:textSize="14sp" />
+
+    <Button
+        android:id="@+id/btnRequestRedeem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="تسجيل طلب استبدال (100 نقطة)" />
+
+    <TextView
+        android:id="@+id/tvRedeemResult"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center"
+        android:textSize="14sp" />
+</LinearLayout>
