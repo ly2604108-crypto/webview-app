@@ -20,8 +20,8 @@ android {
         applicationId = "com.example.adapp"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -61,5 +61,5 @@ android {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
-    implementation("com.google.android.gms:play-services-ads:23.3.0")
+    implementation("com.unity3d.ads:unity-ads:4.12.2")
 }

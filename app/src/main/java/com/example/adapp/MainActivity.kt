@@ -13,20 +13,18 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.LoadAdError
-import com.google.android.gms.ads.MobileAds
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.unity3d.ads.IUnityAdsInitializationListener
+import com.unity3d.ads.IUnityAdsLoadListener
+import com.unity3d.ads.IUnityAdsShowListener
+import com.unity3d.ads.UnityAds
+import com.unity3d.ads.UnityAdsShowOptions
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private var rewardedAd: RewardedAd? = null
+    private var isAdLoaded = false
     private var isLoadingAd = false
     private var retryAttempt = 0
     private var cooldownTimer: CountDownTimer? = null
@@ -43,7 +41,11 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("ad_reward_prefs", Context.MODE_PRIVATE)
     }
 
-    private val rewardedAdUnitId = "ca-app-pub-9417659881009068/8548829308"
+    // استبدل هذه القيم بمعرّفات Unity Ads الخاصة بك
+    private val unityGameId = "YOUR_UNITY_GAME_ID"
+    private val placementId = "Rewarded_Android"
+    private val testMode = true // اجعلها false عند النشر الفعلي
+
     private val dailyLimit = 10
     private val cooldownMillis = 30_000L
     private val dayMs = 24 * 60 * 60 * 1000L
@@ -61,14 +63,7 @@ class MainActivity : AppCompatActivity() {
 
         syncDailyCounter()
         renderStats()
-
-        try {
-            MobileAds.initialize(this) {
-                loadRewardedAd()
-            }
-        } catch (e: Exception) {
-            tvStatus.text = "خطأ في التهيئة: ${e.localizedMessage ?: "غير معروف"}"
-        }
+        initUnityAds()
 
         btnShowAd.setOnClickListener {
             syncDailyCounter()
@@ -84,30 +79,36 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            val ad = rewardedAd
-            if (ad != null) {
+            if (isAdLoaded) {
                 btnShowAd.isEnabled = false
-                ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() {
-                        rewardedAd = null
-                        startCooldown()
-                        loadRewardedAd()
+                isAdLoaded = false
+                UnityAds.show(this, placementId, UnityAdsShowOptions(), object : IUnityAdsShowListener {
+                    override fun onUnityAdsShowFailure(placement: String, error: UnityAds.UnityAdsShowError, message: String) {
+                        runOnUiThread {
+                            btnShowAd.isEnabled = true
+                            tvStatus.text = "تعذر عرض الإعلان (${error.name}): $message"
+                            loadRewardedAd()
+                        }
                     }
 
-                    override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                        rewardedAd = null
-                        btnShowAd.isEnabled = true
-                        tvStatus.text = "تعذر عرض الإعلان (${error.code}): ${error.message}"
-                        loadRewardedAd()
+                    override fun onUnityAdsShowStart(placement: String) {}
+                    override fun onUnityAdsShowClick(placement: String) {}
+
+                    override fun onUnityAdsShowComplete(placement: String, state: UnityAds.UnityAdsShowCompletionState) {
+                        runOnUiThread {
+                            if (state == UnityAds.UnityAdsShowCompletionState.COMPLETED) {
+                                addPoints(1, "إعلان مكافأة (Unity Ads)")
+                                prefs.edit().putInt("ads_today", prefs.getInt("ads_today", 0) + 1).apply()
+                                renderStats()
+                                tvStatus.text = "تمت إضافة المكافأة: +1"
+                            } else {
+                                tvStatus.text = "لم يكتمل الإعلان لذلك لم تُضف نقطة."
+                            }
+                            startCooldown()
+                            loadRewardedAd()
+                        }
                     }
-                }
-                ad.show(this) { rewardItem ->
-                    val amount = if (rewardItem.amount > 0) rewardItem.amount else 1
-                    addPoints(amount, "إعلان مكافأة (${rewardItem.type})")
-                    prefs.edit().putInt("ads_today", prefs.getInt("ads_today", 0) + 1).apply()
-                    renderStats()
-                    tvStatus.text = "تمت إضافة المكافأة: +$amount"
-                }
+                })
             } else {
                 loadRewardedAd()
             }
@@ -135,6 +136,74 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun initUnityAds() {
+        if (unityGameId == "YOUR_UNITY_GAME_ID") {
+            tvStatus.text = "ضع Game ID الخاص بـ Unity Ads في MainActivity.kt"
+            return
+        }
+        if (!isOnline()) {
+            tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
+            scheduleRetry()
+            return
+        }
+
+        progressLoading.visibility = View.VISIBLE
+        tvStatus.text = "جاري تهيئة Unity Ads..."
+
+        UnityAds.initialize(this, unityGameId, testMode, object : IUnityAdsInitializationListener {
+            override fun onInitializationComplete() {
+                runOnUiThread {
+                    retryAttempt = 0
+                    loadRewardedAd()
+                }
+            }
+
+            override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError, message: String) {
+                runOnUiThread {
+                    progressLoading.visibility = View.GONE
+                    tvStatus.text = "فشل التهيئة (${error.name}): $message"
+                    scheduleRetry()
+                }
+            }
+        })
+    }
+
+    private fun loadRewardedAd() {
+        if (unityGameId == "YOUR_UNITY_GAME_ID" || isLoadingAd) return
+        if (!isOnline()) {
+            tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
+            scheduleRetry()
+            return
+        }
+
+        isLoadingAd = true
+        isAdLoaded = false
+        progressLoading.visibility = View.VISIBLE
+        tvStatus.text = "جاري تحميل إعلان Unity Ads..."
+
+        UnityAds.load(placementId, object : IUnityAdsLoadListener {
+            override fun onUnityAdsAdLoaded(placement: String) {
+                runOnUiThread {
+                    isLoadingAd = false
+                    isAdLoaded = true
+                    retryAttempt = 0
+                    progressLoading.visibility = View.GONE
+                    tvStatus.text = "الإعلان جاهز للمشاهدة"
+                }
+            }
+
+            override fun onUnityAdsFailedToLoad(placement: String, error: UnityAds.UnityAdsLoadError, message: String) {
+                runOnUiThread {
+                    isLoadingAd = false
+                    isAdLoaded = false
+                    progressLoading.visibility = View.GONE
+                    tvStatus.text = "تعذر التحميل (${error.name}): $message"
+                    scheduleRetry()
+                }
+            }
+        })
+    }
+
     override fun onResume() {
         super.onResume()
         syncDailyCounter()
@@ -142,7 +211,7 @@ class MainActivity : AppCompatActivity() {
         if (getRemainingCooldown() > 0L) {
             startCooldown()
         }
-        if (rewardedAd == null && !isLoadingAd) {
+        if (!isAdLoaded && !isLoadingAd && UnityAds.isInitialized()) {
             loadRewardedAd()
         }
     }
@@ -215,45 +284,13 @@ class MainActivity : AppCompatActivity() {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    private fun loadRewardedAd() {
-        if (isLoadingAd) return
-        if (!isOnline()) {
-            tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
-            scheduleRetry()
-            return
-        }
-
-        isLoadingAd = true
-        progressLoading.visibility = View.VISIBLE
-        tvStatus.text = "جاري تحميل الإعلان..."
-
-        val request = AdRequest.Builder().build()
-        RewardedAd.load(this, rewardedAdUnitId, request, object : RewardedAdLoadCallback() {
-            override fun onAdLoaded(ad: RewardedAd) {
-                isLoadingAd = false
-                retryAttempt = 0
-                progressLoading.visibility = View.GONE
-                rewardedAd = ad
-                tvStatus.text = "الإعلان جاهز للمشاهدة"
-            }
-
-            override fun onAdFailedToLoad(error: LoadAdError) {
-                isLoadingAd = false
-                progressLoading.visibility = View.GONE
-                rewardedAd = null
-                tvStatus.text = "كود الخطأ: ${error.code}\nالمصدر: ${error.domain}\nالتفاصيل: ${error.message}"
-                scheduleRetry()
-            }
-        })
-    }
-
     private fun scheduleRetry() {
         retryAttempt = (retryAttempt + 1).coerceAtMost(5)
-        val delayMs = (retryAttempt * 8_000L)
+        val delayMs = retryAttempt * 8_000L
         retryHandler.removeCallbacksAndMessages(null)
         retryHandler.postDelayed({
-            if (rewardedAd == null && !isLoadingAd) {
-                loadRewardedAd()
+            if (!isAdLoaded && !isLoadingAd) {
+                if (UnityAds.isInitialized()) loadRewardedAd() else initUnityAds()
             }
         }, delayMs)
     }
