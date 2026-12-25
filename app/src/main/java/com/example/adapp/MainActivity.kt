@@ -27,27 +27,25 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("ad_reward_prefs", Context.MODE_PRIVATE)
     }
 
-    private val rewardedAdUnitId = "YOUR_REWARDED_AD_UNIT_ID"
+    private val rewardedAdUnitId = "ca-app-pub-9417659881009068/8548829308"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        tvPoints = findViewById(R.id.tvPoints)
         tvStatus = findViewById(R.id.tvStatus)
         btnShowAd = findViewById(R.id.btnShowAd)
-
-        // إنشاء عنصر عرض الرصيد برمجياً إذا لم يكن موجوداً في التخطيط الحالي
-        tvPoints = TextView(this).apply {
-            textSize = 22f
-            setPadding(0, 0, 0, 24)
-        }
-        (tvStatus.parent as? android.view.ViewGroup)?.addView(tvPoints, 0)
 
         totalPoints = prefs.getInt("points", 0)
         renderPoints()
 
-        MobileAds.initialize(this) {
-            loadRewardedAd()
+        try {
+            MobileAds.initialize(this) {
+                loadRewardedAd()
+            }
+        } catch (e: Exception) {
+            tvStatus.text = "خطأ في التهيئة: ${e.localizedMessage ?: "غير معروف"}"
         }
 
         btnShowAd.setOnClickListener {
@@ -98,12 +96,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadRewardedAd() {
-        if (isLoadingAd || rewardedAdUnitId.startsWith("YOUR_")) {
-            if (rewardedAdUnitId.startsWith("YOUR_")) {
-                tvStatus.text = "ضع معرفات AdMob الحقيقية أولاً"
-            }
+        if (isLoadingAd) return
+        if (rewardedAdUnitId.isBlank() || rewardedAdUnitId.startsWith("YOUR_")) {
+            tvStatus.text = "أدخل معرف وحدة الإعلان الحقيقي أولاً"
             return
         }
+
         isLoadingAd = true
         tvStatus.text = "جاري تحميل الإعلان..."
 

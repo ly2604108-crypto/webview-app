@@ -1,7 +1,16 @@
 plugins {
-    id("com.android.application") version "8.5.2"
-    id("org.jetbrains.kotlin.android") version "1.9.24"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
+
+val storeFilePath = System.getenv("KEYSTORE_FILE")
+val storePasswordVal = System.getenv("KEYSTORE_PASSWORD")
+val keyAliasVal = System.getenv("KEY_ALIAS")
+val keyPasswordVal = System.getenv("KEY_PASSWORD")
+val hasReleaseSigning = !storeFilePath.isNullOrBlank() &&
+    !storePasswordVal.isNullOrBlank() &&
+    !keyAliasVal.isNullOrBlank() &&
+    !keyPasswordVal.isNullOrBlank()
 
 android {
     namespace = "com.example.adapp"
@@ -15,15 +24,35 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(storeFilePath)
+                storePassword = storePasswordVal
+                keyAlias = keyAliasVal
+                keyPassword = keyPasswordVal
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     kotlinOptions {
         jvmTarget = "17"
     }

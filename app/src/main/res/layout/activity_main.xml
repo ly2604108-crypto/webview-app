@@ -7,16 +7,26 @@
     android:padding="24dp">
 
     <TextView
+        android:id="@+id/tvPoints"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="الرصيد: 0"
+        android:textSize="24sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="12dp" />
+
+    <TextView
         android:id="@+id/tvStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="جاهز لاختبار الإعلانات"
-        android:textSize="18sp"
-        android:layout_marginBottom="16dp" />
+        android:gravity="center"
+        android:text="جاري التهيئة..."
+        android:textSize="16sp"
+        android:layout_marginBottom="20dp" />
 
     <Button
         android:id="@+id/btnShowAd"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="مشاهدة إعلان تجريبي" />
+        android:text="مشاهدة إعلان المكافأة" />
 </LinearLayout>
