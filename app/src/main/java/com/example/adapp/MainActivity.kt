@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("ad_reward_prefs", Context.MODE_PRIVATE)
     }
 
-    private val rewardedAdUnitId = "ca-app-pub-9417659881009068/8548829308"
+    private val rewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917" // تجريبي مؤقت
     private val dailyLimit = 10
     private val cooldownMillis = 30_000L
     private val dayMs = 24 * 60 * 60 * 1000L
