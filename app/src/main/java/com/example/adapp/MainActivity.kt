@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
     // استبدل هذه القيم بمعرّفات Unity Ads الخاصة بك
     private val unityGameId = "YOUR_UNITY_GAME_ID"
     private val placementId = "Rewarded_Android"
-    private val testMode = true // اجعلها false عند النشر الفعلي
+    private val testMode = false
 
     private val dailyLimit = 10
     private val cooldownMillis = 30_000L
