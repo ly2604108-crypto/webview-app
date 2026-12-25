@@ -30,15 +30,8 @@ jobs:
             echo "sdk.dir=${ANDROID_HOME}" > local.properties
           fi
 
-      - name: Ensure gradlew exists
-        run: |
-          if [ ! -f gradlew ]; then
-            gradle wrapper --gradle-version 8.7 --distribution-type bin
-          fi
-          chmod +x gradlew
-
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
