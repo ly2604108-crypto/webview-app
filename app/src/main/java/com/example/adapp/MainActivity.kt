@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
         if (getRemainingCooldown() > 0L) {
             startCooldown()
         }
-        if (!isAdLoaded && !isLoadingAd && UnityAds.isInitialized()) {
+        if (!isAdLoaded && !isLoadingAd && UnityAds.isInitialized) {
             loadRewardedAd()
         }
     }
@@ -290,7 +290,7 @@ class MainActivity : AppCompatActivity() {
         retryHandler.removeCallbacksAndMessages(null)
         retryHandler.postDelayed({
             if (!isAdLoaded && !isLoadingAd) {
-                if (UnityAds.isInitialized()) loadRewardedAd() else initUnityAds()
+                if (UnityAds.isInitialized) loadRewardedAd() else initUnityAds()
             }
         }, delayMs)
     }
