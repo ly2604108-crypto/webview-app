@@ -198,7 +198,6 @@ class MainActivity : AppCompatActivity() {
         IronSource.init(
             this,
             levelPlayAppKey,
-            IronSource.AD_UNIT.REWARDED_VIDEO,
             object : InitializationListener {
                 override fun onInitializationComplete() {
                     runOnUiThread {
@@ -213,7 +212,8 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-            }
+            },
+            IronSource.AD_UNIT.REWARDED_VIDEO
         )
     }
 
