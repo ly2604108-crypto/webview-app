@@ -18,6 +18,7 @@ import com.unity3d.ads.IUnityAdsLoadListener
 import com.unity3d.ads.IUnityAdsShowListener
 import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsLoadOptions
+import java.util.UUID
 import com.unity3d.ads.UnityAdsShowOptions
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,7 +45,7 @@ class MainActivity : AppCompatActivity() {
 
     // استبدل هذه القيم بمعرّفات Unity Ads الخاصة بك
     private val unityGameId = "800559516"
-    private val placementId = "BP_Rewarded_Android"
+    private val placementId = "Rewarded_Android"
     private val testMode = false
 
     private val dailyLimit = 10
@@ -191,7 +192,10 @@ class MainActivity : AppCompatActivity() {
             }
         }, 20_000L)
 
-        UnityAds.load(placementId, UnityAdsLoadOptions(), object : IUnityAdsLoadListener {
+        val loadOptions = UnityAdsLoadOptions().apply {
+            setObjectId(UUID.randomUUID().toString())
+        }
+        UnityAds.load(placementId, loadOptions, object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placement: String) {
                 runOnUiThread {
                     isLoadingAd = false
