@@ -13,13 +13,12 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import com.unity3d.ads.IUnityAdsInitializationListener
-import com.unity3d.ads.IUnityAdsLoadListener
-import com.unity3d.ads.IUnityAdsShowListener
-import com.unity3d.ads.UnityAds
-import com.unity3d.ads.UnityAdsLoadOptions
-import java.util.UUID
-import com.unity3d.ads.UnityAdsShowOptions
+import com.ironsource.mediationsdk.IronSource
+import com.ironsource.mediationsdk.adunit.adapter.utility.AdInfo
+import com.ironsource.mediationsdk.logger.IronSourceError
+import com.ironsource.mediationsdk.model.Placement
+import com.ironsource.mediationsdk.sdk.InitializationListener
+import com.ironsource.mediationsdk.sdk.LevelPlayRewardedVideoListener
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,7 +26,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity() {
 
     private var isAdLoaded = false
-    private var isLoadingAd = false
+    private var isSdkInitialized = false
     private var retryAttempt = 0
     private var cooldownTimer: CountDownTimer? = null
     private val retryHandler = Handler(Looper.getMainLooper())
@@ -43,10 +42,9 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("ad_reward_prefs", Context.MODE_PRIVATE)
     }
 
-    // استبدل هذه القيم بمعرّفات Unity Ads الخاصة بك
-    private val unityGameId = "800559516"
-    private val placementId = "Rewarded_Android"
-    private val testMode = false
+    // معرّفات Unity LevelPlay (ironSource)
+    private val levelPlayAppKey = "2b02c5fa5"
+    private val placementName = "Rewarded_Android"
 
     private val dailyLimit = 10
     private val cooldownMillis = 30_000L
@@ -65,7 +63,8 @@ class MainActivity : AppCompatActivity() {
 
         syncDailyCounter()
         renderStats()
-        initUnityAds()
+        setupLevelPlayListeners()
+        initLevelPlay()
 
         btnShowAd.setOnClickListener {
             syncDailyCounter()
@@ -81,38 +80,18 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            if (isAdLoaded) {
+            if (isAdLoaded || IronSource.isRewardedVideoAvailable()) {
                 btnShowAd.isEnabled = false
                 isAdLoaded = false
-                UnityAds.show(this, placementId, UnityAdsShowOptions(), object : IUnityAdsShowListener {
-                    override fun onUnityAdsShowFailure(placement: String, error: UnityAds.UnityAdsShowError, message: String) {
-                        runOnUiThread {
-                            btnShowAd.isEnabled = true
-                            tvStatus.text = "تعذر عرض الإعلان (${error.name}): $message"
-                            loadRewardedAd()
-                        }
-                    }
-
-                    override fun onUnityAdsShowStart(placement: String) {}
-                    override fun onUnityAdsShowClick(placement: String) {}
-
-                    override fun onUnityAdsShowComplete(placement: String, state: UnityAds.UnityAdsShowCompletionState) {
-                        runOnUiThread {
-                            if (state == UnityAds.UnityAdsShowCompletionState.COMPLETED) {
-                                addPoints(1, "إعلان مكافأة (Unity Ads)")
-                                prefs.edit().putInt("ads_today", prefs.getInt("ads_today", 0) + 1).apply()
-                                renderStats()
-                                tvStatus.text = "تمت إضافة المكافأة: +1"
-                            } else {
-                                tvStatus.text = "لم يكتمل الإعلان لذلك لم تُضف نقطة."
-                            }
-                            startCooldown()
-                            loadRewardedAd()
-                        }
-                    }
-                })
+                IronSource.showRewardedVideo(placementName)
             } else {
-                loadRewardedAd()
+                progressLoading.visibility = View.VISIBLE
+                tvStatus.text = "جاري التحقق من توفر إعلان المكافأة..."
+                if (!isSdkInitialized) {
+                    initLevelPlay()
+                } else {
+                    scheduleRetry()
+                }
             }
         }
 
@@ -138,93 +117,124 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun initUnityAds() {
-        if (unityGameId == "YOUR_UNITY_GAME_ID") {
-            tvStatus.text = "ضع Game ID الخاص بـ Unity Ads في MainActivity.kt"
-            return
-        }
-        if (!isOnline()) {
-            tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
-            scheduleRetry()
-            return
-        }
-
-        progressLoading.visibility = View.VISIBLE
-        tvStatus.text = "جاري تهيئة Unity Ads..."
-
-        UnityAds.initialize(this, unityGameId, testMode, object : IUnityAdsInitializationListener {
-            override fun onInitializationComplete() {
+    private fun setupLevelPlayListeners() {
+        IronSource.setLevelPlayRewardedVideoListener(object : LevelPlayRewardedVideoListener {
+            override fun onAdAvailable(adInfo: AdInfo) {
                 runOnUiThread {
-                    retryAttempt = 0
-                    loadRewardedAd()
-                }
-            }
-
-            override fun onInitializationFailed(error: UnityAds.UnityAdsInitializationError, message: String) {
-                runOnUiThread {
-                    progressLoading.visibility = View.GONE
-                    tvStatus.text = "فشل التهيئة (${error.name}): $message"
-                    scheduleRetry()
-                }
-            }
-        })
-    }
-
-    private fun loadRewardedAd() {
-        if (unityGameId == "YOUR_UNITY_GAME_ID" || isLoadingAd) return
-        if (!isOnline()) {
-            tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
-            scheduleRetry()
-            return
-        }
-
-        isLoadingAd = true
-        isAdLoaded = false
-        progressLoading.visibility = View.VISIBLE
-        tvStatus.text = "جاري تحميل إعلان Unity Ads..."
-        retryHandler.removeCallbacksAndMessages(null)
-        retryHandler.postDelayed({
-            if (isLoadingAd && !isAdLoaded) {
-                isLoadingAd = false
-                progressLoading.visibility = View.GONE
-                tvStatus.text = "انتهت مهلة التحميل. جاري إعادة المحاولة..."
-                scheduleRetry()
-            }
-        }, 20_000L)
-
-        UnityAds.load(placementId, UnityAdsLoadOptions(), object : IUnityAdsLoadListener {
-            override fun onUnityAdsAdLoaded(placement: String) {
-                runOnUiThread {
-                    isLoadingAd = false
                     isAdLoaded = true
                     retryAttempt = 0
+                    retryHandler.removeCallbacksAndMessages(null)
                     progressLoading.visibility = View.GONE
                     tvStatus.text = "الإعلان جاهز للمشاهدة"
                 }
             }
 
-            override fun onUnityAdsFailedToLoad(placement: String, error: UnityAds.UnityAdsLoadError, message: String) {
+            override fun onAdUnavailable() {
                 runOnUiThread {
-                    isLoadingAd = false
                     isAdLoaded = false
                     progressLoading.visibility = View.GONE
-                    tvStatus.text = "تعذر التحميل (${error.name}): $message"
+                    tvStatus.text = "لا يوجد إعلان متاح حالياً. جاري إعادة المحاولة..."
                     scheduleRetry()
+                }
+            }
+
+            override fun onAdOpened(adInfo: AdInfo) {
+                runOnUiThread {
+                    isAdLoaded = false
+                    progressLoading.visibility = View.GONE
+                }
+            }
+
+            override fun onAdShowFailed(error: IronSourceError, adInfo: AdInfo) {
+                runOnUiThread {
+                    btnShowAd.isEnabled = true
+                    isAdLoaded = false
+                    progressLoading.visibility = View.GONE
+                    tvStatus.text = "تعذر عرض الإعلان (${error.errorCode}): ${error.errorMessage}"
+                    scheduleRetry()
+                }
+            }
+
+            override fun onAdClicked(placement: Placement, adInfo: AdInfo) {}
+
+            override fun onAdRewarded(placement: Placement, adInfo: AdInfo) {
+                runOnUiThread {
+                    addPoints(1, "إعلان مكافأة (LevelPlay)")
+                    prefs.edit().putInt("ads_today", prefs.getInt("ads_today", 0) + 1).apply()
+                    renderStats()
+                    tvStatus.text = "تمت إضافة المكافأة: +1"
+                }
+            }
+
+            override fun onAdClosed(adInfo: AdInfo) {
+                runOnUiThread {
+                    startCooldown()
                 }
             }
         })
     }
 
+    private fun initLevelPlay() {
+        if (levelPlayAppKey.isBlank() || levelPlayAppKey == "YOUR_APP_KEY") {
+            tvStatus.text = "ضع App Key الخاص بـ LevelPlay في MainActivity.kt"
+            return
+        }
+        if (!isOnline()) {
+            tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
+            scheduleRetry()
+            return
+        }
+
+        progressLoading.visibility = View.VISIBLE
+        tvStatus.text = "جاري تهيئة LevelPlay..."
+
+        val userId = prefs.getString("lp_user_id", null) ?: run {
+            val generated = java.util.UUID.randomUUID().toString()
+            prefs.edit().putString("lp_user_id", generated).apply()
+            generated
+        }
+        IronSource.setUserId(userId)
+
+        IronSource.init(
+            this,
+            levelPlayAppKey,
+            IronSource.AD_UNIT.REWARDED_VIDEO,
+            object : InitializationListener {
+                override fun onInitializationComplete() {
+                    runOnUiThread {
+                        isSdkInitialized = true
+                        retryAttempt = 0
+                        if (IronSource.isRewardedVideoAvailable()) {
+                            isAdLoaded = true
+                            progressLoading.visibility = View.GONE
+                            tvStatus.text = "الإعلان جاهز للمشاهدة"
+                        } else {
+                            tvStatus.text = "تمت التهيئة. بانتظار توفر الإعلان..."
+                        }
+                    }
+                }
+            }
+        )
+    }
+
     override fun onResume() {
         super.onResume()
+        IronSource.onResume(this)
         syncDailyCounter()
         renderStats()
         if (getRemainingCooldown() > 0L) {
             startCooldown()
         }
-        if (!isAdLoaded && !isLoadingAd && UnityAds.isInitialized) {
-            loadRewardedAd()
+        if (isSdkInitialized && IronSource.isRewardedVideoAvailable()) {
+            isAdLoaded = true
+            progressLoading.visibility = View.GONE
+            tvStatus.text = "الإعلان جاهز للمشاهدة"
         }
+    }
+
+    override fun onPause() {
+        IronSource.onPause(this)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -300,8 +310,16 @@ class MainActivity : AppCompatActivity() {
         val delayMs = retryAttempt * 8_000L
         retryHandler.removeCallbacksAndMessages(null)
         retryHandler.postDelayed({
-            if (!isAdLoaded && !isLoadingAd) {
-                if (UnityAds.isInitialized) loadRewardedAd() else initUnityAds()
+            if (!isAdLoaded) {
+                if (!isSdkInitialized) {
+                    initLevelPlay()
+                } else if (IronSource.isRewardedVideoAvailable()) {
+                    isAdLoaded = true
+                    progressLoading.visibility = View.GONE
+                    tvStatus.text = "الإعلان جاهز للمشاهدة"
+                } else {
+                    tvStatus.text = "لا يوجد إعلان متاح حالياً..."
+                }
             }
         }, delayMs)
     }

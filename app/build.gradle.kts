@@ -62,4 +62,6 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("com.unity3d.ads:unity-ads:4.12.2")
+    implementation("com.ironsource.sdk:mediationsdk:8.4.0")
+    implementation("com.ironsource.adapters:unityadsadapter:4.3.43")
 }
