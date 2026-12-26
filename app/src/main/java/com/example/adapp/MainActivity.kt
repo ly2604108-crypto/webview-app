@@ -192,10 +192,7 @@ class MainActivity : AppCompatActivity() {
             }
         }, 20_000L)
 
-        val loadOptions = UnityAdsLoadOptions().apply {
-            setObjectId(UUID.randomUUID().toString())
-        }
-        UnityAds.load(placementId, loadOptions, object : IUnityAdsLoadListener {
+        UnityAds.load(placementId, UnityAdsLoadOptions(), object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placement: String) {
                 runOnUiThread {
                     isLoadingAd = false
