@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
 
     // استبدل هذه القيم بمعرّفات Unity Ads الخاصة بك
     private val unityGameId = "800559516"
-    private val placementId = "BP_Rewarded_Android"
+    private val placementId = "Rewarded_Android"
     private val testMode = false
 
     private val dailyLimit = 10
@@ -181,6 +181,15 @@ class MainActivity : AppCompatActivity() {
         isAdLoaded = false
         progressLoading.visibility = View.VISIBLE
         tvStatus.text = "جاري تحميل إعلان Unity Ads..."
+        retryHandler.removeCallbacksAndMessages(null)
+        retryHandler.postDelayed({
+            if (isLoadingAd && !isAdLoaded) {
+                isLoadingAd = false
+                progressLoading.visibility = View.GONE
+                tvStatus.text = "انتهت مهلة التحميل. جاري إعادة المحاولة..."
+                scheduleRetry()
+            }
+        }, 20_000L)
 
         UnityAds.load(placementId, UnityAdsLoadOptions(), object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placement: String) {
