@@ -17,6 +17,7 @@ import com.unity3d.ads.IUnityAdsInitializationListener
 import com.unity3d.ads.IUnityAdsLoadListener
 import com.unity3d.ads.IUnityAdsShowListener
 import com.unity3d.ads.UnityAds
+import com.unity3d.ads.UnityAdsLoadOptions
 import com.unity3d.ads.UnityAdsShowOptions
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -181,7 +182,7 @@ class MainActivity : AppCompatActivity() {
         progressLoading.visibility = View.VISIBLE
         tvStatus.text = "جاري تحميل إعلان Unity Ads..."
 
-        UnityAds.load(placementId, object : IUnityAdsLoadListener {
+        UnityAds.load(placementId, UnityAdsLoadOptions(), object : IUnityAdsLoadListener {
             override fun onUnityAdsAdLoaded(placement: String) {
                 runOnUiThread {
                     isLoadingAd = false
