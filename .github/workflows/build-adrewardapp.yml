@@ -4,7 +4,7 @@ on:
 workflow_dispatch:
 inputs:
   build_target:
-description: "Build target: all, apk, or aab"
+    description: "Build target: all, apk, or aab"
     required: true
     default: "all"
     type: choice
