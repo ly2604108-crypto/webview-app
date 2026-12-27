@@ -1,2 +1,4 @@
 -keep class com.unity3d.ads.** { *; }
 -dontwarn com.unity3d.**
+-dontwarn javax.lang.model.**
+-dontwarn com.google.errorprone.**
