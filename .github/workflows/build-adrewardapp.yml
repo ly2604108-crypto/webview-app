@@ -1,4 +1,4 @@
-name: Build AdRewardApp (Release APK & AAB)
+name: Build AdRewardApp Final Release
 
 on:
 workflow_dispatch:
@@ -60,7 +60,7 @@ steps:
       ADREWARD_APP_KEY: "2b02c5fa5"
       ADREWARD_GAME_ID: "800559516"
       ADREWARD_PLACEMENT: "Rewarded_Android"
-    run: ./gradlew assembleRelease --stacktrace
+    run: ./gradlew assembleRelease --no-daemon --stacktrace
 
   - name: Build Release AAB
     if: github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'aab'
@@ -69,11 +69,12 @@ steps:
       KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+      ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
       WITHDRAW_ENDPOINT_URL: ${{ secrets.WITHDRAW_ENDPOINT_URL }}
       ADREWARD_APP_KEY: "2b02c5fa5"
       ADREWARD_GAME_ID: "800559516"
       ADREWARD_PLACEMENT: "Rewarded_Android"
-    run: ./gradlew bundleRelease --stacktrace
+    run: ./gradlew bundleRelease --no-daemon --stacktrace
 
   - name: Cleanup Keystore file
     if: always()
