@@ -42,8 +42,11 @@ jobs:
             echo "Missing RELEASE_KEYSTORE_BASE64"
             exit 1
           fi
-          mkdir -p app/keystore
-          echo "$KEYSTORE_BASE64" | base64 --decode > app/keystore/release.jks
+          echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/release.jks
+          mkdir -p app/keystore app/app/keystore app/app/app/keystore
+          cp /tmp/release.jks app/keystore/release.jks
+          cp /tmp/release.jks app/app/keystore/release.jks
+          cp /tmp/release.jks app/app/app/keystore/release.jks
 
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
@@ -51,7 +54,7 @@ jobs:
       - name: Build Release APK
         if: github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'apk'
         env:
-          KEYSTORE_FILE: app/keystore/release.jks
+          KEYSTORE_FILE: "/tmp/release.jks"
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -65,7 +68,7 @@ jobs:
       - name: Build Release AAB
         if: github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'aab'
         env:
-          KEYSTORE_FILE: app/keystore/release.jks
+          KEYSTORE_FILE: "/tmp/release.jks"
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -78,7 +81,7 @@ jobs:
 
       - name: Cleanup Keystore file
         if: always()
-        run: rm -rf app/keystore
+        run: rm -f /tmp/release.jks app/keystore/release.jks app/app/keystore/release.jks app/app/app/keystore/release.jks
 
       - name: Stage APK artifact
         if: github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'apk'
