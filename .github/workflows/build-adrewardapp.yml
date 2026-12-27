@@ -77,7 +77,7 @@ steps:
     run: ./gradlew bundleRelease --no-daemon --stacktrace
 
   - name: Cleanup Keystore file
-    if: always()
+    if: ${{ always() }}
     run: rm -rf app/keystore
 
   - name: Stage APK artifact
