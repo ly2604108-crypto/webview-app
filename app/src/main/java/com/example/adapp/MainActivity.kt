@@ -8,10 +8,15 @@ import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.ironsource.mediationsdk.IronSource
 import com.ironsource.mediationsdk.adunit.adapter.utility.AdInfo
@@ -42,13 +47,17 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("ad_reward_prefs", Context.MODE_PRIVATE)
     }
 
-    // معرّفات Unity LevelPlay (ironSource)
     private val levelPlayAppKey = "2b02c5fa5"
     private val placementName = "Rewarded_Android"
+    private val adminPin = "2026"
 
-    private val dailyLimit = 10
     private val cooldownMillis = 30_000L
     private val dayMs = 24 * 60 * 60 * 1000L
+
+    private fun dailyLimit(): Int = prefs.getInt("daily_limit", 10).coerceAtLeast(1)
+    private fun adRewardPoints(): Int = prefs.getInt("ad_reward_points", 1).coerceAtLeast(0)
+    private fun dailyBonusPoints(): Int = prefs.getInt("daily_bonus_points", 5).coerceAtLeast(0)
+    private fun redeemCostPoints(): Int = prefs.getInt("redeem_cost", 100).coerceAtLeast(1)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,11 +75,17 @@ class MainActivity : AppCompatActivity() {
         setupLevelPlayListeners()
         initLevelPlay()
 
+        tvPoints.setOnLongClickListener {
+            showAdminPinDialog()
+            true
+        }
+
         btnShowAd.setOnClickListener {
             syncDailyCounter()
             val todayCount = prefs.getInt("ads_today", 0)
-            if (todayCount >= dailyLimit) {
-                tvStatus.text = "وصلت إلى الحد اليومي ($dailyLimit إعلانات)."
+            val limit = dailyLimit()
+            if (todayCount >= limit) {
+                tvStatus.text = "وصلت إلى الحد اليومي ($limit إعلانات)."
                 return@setOnClickListener
             }
 
@@ -103,9 +118,10 @@ class MainActivity : AppCompatActivity() {
                 tvStatus.text = "مكافأة اليوم مستلمة. عد بعد ~${hoursLeft} ساعة."
                 return@setOnClickListener
             }
+            val bonus = dailyBonusPoints()
             prefs.edit().putLong("last_daily_bonus", now).apply()
-            addPoints(5, "مكافأة دخول يومي")
-            tvStatus.text = "تمت إضافة مكافأة الدخول اليومي: +5"
+            addPoints(bonus, "مكافأة دخول يومي")
+            tvStatus.text = "تمت إضافة مكافأة الدخول اليومي: +$bonus"
         }
 
         findViewById<Button>(R.id.btnHistory).setOnClickListener {
@@ -115,6 +131,83 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRedeem).setOnClickListener {
             startActivity(Intent(this, RedeemActivity::class.java))
         }
+    }
+
+    private fun showAdminPinDialog() {
+        val input = EditText(this).apply {
+            hint = "أدخل رمز المسؤول"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("دخول المسؤول")
+            .setView(input)
+            .setPositiveButton("دخول") { _, _ ->
+                if (input.text.toString().trim() == adminPin) {
+                    showAdminPanelDialog()
+                } else {
+                    Toast.makeText(this, "رمز المسؤول غير صحيح", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun showAdminPanelDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 24, 40, 8)
+        }
+
+        fun makeField(label: String, currentValue: Int): EditText {
+            container.addView(TextView(this).apply { text = label })
+            return EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setText(currentValue.toString())
+                container.addView(this)
+            }
+        }
+
+        val etPoints = makeField("الرصيد الحالي:", prefs.getInt("points", 0))
+        val etDailyLimit = makeField("الحد اليومي للإعلانات:", dailyLimit())
+        val etAdReward = makeField("نقاط كل إعلان:", adRewardPoints())
+        val etBonus = makeField("مكافأة الدخول اليومي:", dailyBonusPoints())
+        val etRedeemCost = makeField("تكلفة الاستبدال:", redeemCostPoints())
+
+        AlertDialog.Builder(this)
+            .setTitle("لوحة تحكم المسؤول (محلي)")
+            .setView(container)
+            .setPositiveButton("حفظ") { _, _ ->
+                val newPoints = etPoints.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: prefs.getInt("points", 0)
+                val newLimit = etDailyLimit.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: dailyLimit()
+                val newAdReward = etAdReward.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: adRewardPoints()
+                val newBonus = etBonus.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: dailyBonusPoints()
+                val newRedeem = etRedeemCost.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: redeemCostPoints()
+
+                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
+                val oldLog = prefs.getString("history_log", "") ?: ""
+                val updatedLog = "[$stamp] تعديل مسؤول: الرصيد=$newPoints، الحد=$newLimit، الاستبدال=$newRedeem\n$oldLog"
+
+                prefs.edit()
+                    .putInt("points", newPoints)
+                    .putInt("daily_limit", newLimit)
+                    .putInt("ad_reward_points", newAdReward)
+                    .putInt("daily_bonus_points", newBonus)
+                    .putInt("redeem_cost", newRedeem)
+                    .putString("history_log", updatedLog.take(4000))
+                    .apply()
+
+                renderStats()
+                tvStatus.text = "تم حفظ إعدادات المسؤول."
+            }
+            .setNeutralButton("تصفير عدّاد اليوم") { _, _ ->
+                prefs.edit().putInt("ads_today", 0).putLong("cooldown_until", 0L).apply()
+                btnShowAd.isEnabled = true
+                btnShowAd.text = "مشاهدة إعلان المكافأة"
+                renderStats()
+                tvStatus.text = "تم تصفير عدّاد إعلانات اليوم."
+            }
+            .setNegativeButton("إغلاق", null)
+            .show()
     }
 
     private fun setupLevelPlayListeners() {
@@ -159,10 +252,11 @@ class MainActivity : AppCompatActivity() {
 
             override fun onAdRewarded(placement: Placement, adInfo: AdInfo) {
                 runOnUiThread {
-                    addPoints(1, "إعلان مكافأة (LevelPlay)")
+                    val reward = adRewardPoints()
+                    addPoints(reward, "إعلان مكافأة (LevelPlay)")
                     prefs.edit().putInt("ads_today", prefs.getInt("ads_today", 0) + 1).apply()
                     renderStats()
-                    tvStatus.text = "تمت إضافة المكافأة: +1"
+                    tvStatus.text = "تمت إضافة المكافأة: +$reward"
                 }
             }
 
@@ -176,10 +270,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun initLevelPlay() {
         if (levelPlayAppKey.isBlank() || levelPlayAppKey == "YOUR_APP_KEY") {
+            progressLoading.visibility = View.GONE
             tvStatus.text = "ضع App Key الخاص بـ LevelPlay في MainActivity.kt"
             return
         }
         if (!isOnline()) {
+            progressLoading.visibility = View.GONE
             tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
             scheduleRetry()
             return
@@ -208,7 +304,8 @@ class MainActivity : AppCompatActivity() {
                             progressLoading.visibility = View.GONE
                             tvStatus.text = "الإعلان جاهز للمشاهدة"
                         } else {
-                            tvStatus.text = "تمت التهيئة. بانتظار توفر الإعلان..."
+                            tvStatus.text = "تمت التهيئة. جاري البحث عن إعلان..."
+                            scheduleRetry()
                         }
                     }
                 }
@@ -280,7 +377,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun addPoints(amount: Int, reason: String) {
-        val newTotal = prefs.getInt("points", 0) + amount
+        val newTotal = (prefs.getInt("points", 0) + amount).coerceAtLeast(0)
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
         val oldLog = prefs.getString("history_log", "") ?: ""
         val updatedLog = "[$stamp] $reason: +$amount\n$oldLog"
@@ -295,7 +392,7 @@ class MainActivity : AppCompatActivity() {
         val points = prefs.getInt("points", 0)
         val todayCount = prefs.getInt("ads_today", 0)
         tvPoints.text = "الرصيد: $points"
-        tvDailyCount.text = "إعلانات اليوم: $todayCount / $dailyLimit"
+        tvDailyCount.text = "إعلانات اليوم: $todayCount / ${dailyLimit()}"
     }
 
     private fun isOnline(): Boolean {
@@ -306,11 +403,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scheduleRetry() {
-        retryAttempt = (retryAttempt + 1).coerceAtMost(5)
-        val delayMs = retryAttempt * 8_000L
+        retryAttempt = (retryAttempt + 1).coerceAtMost(6)
+        val delayMs = if (retryAttempt <= 5) retryAttempt * 8_000L else 30_000L
         retryHandler.removeCallbacksAndMessages(null)
         retryHandler.postDelayed({
-            if (!isAdLoaded) {
+            if (!isAdLoaded && !isFinishing && !isDestroyed) {
+                if (!isOnline()) {
+                    progressLoading.visibility = View.GONE
+                    tvStatus.text = "لا يوجد اتصال بالإنترنت. جاري الانتظار..."
+                    scheduleRetry()
+                    return@postDelayed
+                }
                 if (!isSdkInitialized) {
                     initLevelPlay()
                 } else if (IronSource.isRewardedVideoAvailable()) {
@@ -318,7 +421,8 @@ class MainActivity : AppCompatActivity() {
                     progressLoading.visibility = View.GONE
                     tvStatus.text = "الإعلان جاهز للمشاهدة"
                 } else {
-                    tvStatus.text = "لا يوجد إعلان متاح حالياً..."
+                    tvStatus.text = "لا يوجد إعلان متاح حالياً. إعادة محاولة..."
+                    scheduleRetry()
                 }
             }
         }, delayMs)

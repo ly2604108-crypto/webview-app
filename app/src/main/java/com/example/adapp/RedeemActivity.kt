@@ -10,6 +10,7 @@ import java.util.Date
 import java.util.Locale
 
 class RedeemActivity : AppCompatActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_redeem)
@@ -19,27 +20,35 @@ class RedeemActivity : AppCompatActivity() {
         val btnRequest = findViewById<Button>(R.id.btnRequestRedeem)
         val tvResult = findViewById<TextView>(R.id.tvRedeemResult)
 
+        fun redeemCost(): Int = prefs.getInt("redeem_cost", 100).coerceAtLeast(1)
+
         fun refresh() {
-            tvBalance.text = "الرصيد الحالي: ${prefs.getInt("points", 0)}"
+            val cost = redeemCost()
+            tvBalance.text = "الرصيد الحالي: ${prefs.getInt("points", 0)} (الاستبدال: $cost)"
         }
         refresh()
 
         btnRequest.setOnClickListener {
+            val cost = redeemCost()
             val points = prefs.getInt("points", 0)
-            if (points < 100) {
-                tvResult.text = "رصيدك غير كافٍ (المطلوب 100 نقطة)."
+            if (points < cost) {
+                tvResult.text = "رصيدك غير كافٍ (المطلوب $cost نقطة)."
                 return@setOnClickListener
             }
-            val newBalance = points - 100
+
+            val reqCode = "LOC-${System.currentTimeMillis().toString().takeLast(6)}"
+            val newBalance = (points - cost).coerceAtLeast(0)
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
             val oldLog = prefs.getString("history_log", "") ?: ""
-            val updatedLog = "[$stamp] طلب استبدال: -100 نقطة\n$oldLog"
+            val updatedLog = "[$stamp] استبدال ($reqCode): -$cost نقطة\n$oldLog"
+
             prefs.edit()
                 .putInt("points", newBalance)
                 .putString("history_log", updatedLog.take(4000))
                 .apply()
+
             refresh()
-            tvResult.text = "تم تسجيل طلب الاستبدال محلياً وتحديث الرصيد."
+            tvResult.text = "تم تسجيل طلب الاستبدال محلياً ($reqCode) وتحديث الرصيد."
         }
     }
 }
