@@ -1,39 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:gravity="center"
-    android:orientation="vertical"
-    android:padding="24dp">
+    android:padding="20dp">
 
-    <TextView
-        android:id="@+id/tvRedeemBalance"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="الرصيد الحالي: 0"
-        android:textSize="22sp"
-        android:textStyle="bold" />
-
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:gravity="center"
-        android:text="الحد الأدنى للاستبدال: 100 نقطة. اربط هذه الشاشة لاحقاً بقاعدة بيانات أو قناة تواصل لإتمام الطلبات."
-        android:textSize="14sp" />
+        android:orientation="vertical">
 
-    <Button
-        android:id="@+id/btnRequestRedeem"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="تسجيل طلب استبدال (100 نقطة)" />
+        <TextView
+            android:id="@+id/tvRedeemBalance"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="النقاط: 0 (~$0.00) | رصيد الدولار: $0.00 | الحد الأدنى للسحب: $50.00"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="14dp" />
 
-    <TextView
-        android:id="@+id/tvRedeemResult"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:gravity="center"
-        android:textSize="14sp" />
-</LinearLayout>
+        <Button
+            android:id="@+id/btnRequestRedeem"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="طلب تبديل يدوي (100 نقطة)"
+            android:layout_marginBottom="20dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="السحب اليدوي عبر فيزا (بعد بلوغ $50.00)"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <EditText
+            android:id="@+id/etVisaCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="أدخل رقم بطاقة فيزا أو مرجع التحويل"
+            android:inputType="text"
+            android:padding="12dp"
+            android:layout_marginBottom="12dp" />
+
+        <Button
+            android:id="@+id/btnWithdrawVisa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="طلب سحب فيزا (الحد $50.00)"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:id="@+id/tvRedeemResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textSize="14sp" />
+
+    </LinearLayout>
+</ScrollView>
