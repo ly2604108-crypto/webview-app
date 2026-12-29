@@ -199,6 +199,7 @@ class MainActivity : AppCompatActivity() {
                 renderStats()
                 tvStatus.text = "تم حفظ إعدادات المسؤول."
             }
+            .setNeutralButton("اعتماد التبديلات") { _, _ -> showAdminSwapApprovalDialog() }
             .setNeutralButton("تصفير عدّاد اليوم") { _, _ ->
                 prefs.edit().putInt("ads_today", 0).putLong("cooldown_until", 0L).apply()
                 btnShowAd.isEnabled = true
@@ -391,7 +392,14 @@ class MainActivity : AppCompatActivity() {
     private fun renderStats() {
         val points = prefs.getInt("points", 0)
         val todayCount = prefs.getInt("ads_today", 0)
-        tvPoints.text = "الرصيد: $points"
+        val usdCents = prefs.getInt("usd_cents", 0)
+        val usdText = String.format(java.util.Locale.US, "%.2f", usdCents / 100.0)
+        val swapStatus = prefs.getString("last_swap_status", "") ?: ""
+        tvPoints.text = if (swapStatus.isNotBlank()) {
+            "الرصيد: $points | $$usdText ($swapStatus)"
+        } else {
+            "الرصيد: $points | $$usdText"
+        }
         tvDailyCount.text = "إعلانات اليوم: $todayCount / ${dailyLimit()}"
     }
 
@@ -426,5 +434,85 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }, delayMs)
+    }
+
+    private fun showAdminSwapApprovalDialog() {
+        val prefs = getSharedPreferences("ad_reward_prefs", android.content.Context.MODE_PRIVATE)
+        val pendingRaw = prefs.getString("pending_swaps", "")?.trim().orEmpty()
+        val pendingLines = pendingRaw.lines().filter { it.isNotBlank() }
+
+        val summary = if (pendingLines.isEmpty()) {
+            "لا توجد طلبات تبديل معلقة حالياً."
+        } else {
+            "الطلبات المعلقة (${pendingLines.size}):\n" +
+                pendingLines.joinToString("\n") { line ->
+                    val p = line.split(":")
+                    val code = p.getOrElse(0) { "SWP" }
+                    val cost = p.getOrElse(1) { "100" }
+                    val cents = p.getOrElse(2) { "10" }.toIntOrNull() ?: 10
+                    val usd = String.format(java.util.Locale.US, "%.2f", cents / 100.0)
+                    "• $code | $cost نقطة -> $$usd"
+                }
+        }
+
+        val builder = androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("اعتماد تبديل النقاط اليدوي")
+            .setMessage(summary)
+            .setNegativeButton("إغلاق", null)
+
+        if (pendingLines.isNotEmpty()) {
+            builder.setPositiveButton("اعتماد أول طلب") { _, _ ->
+                approveFirstPendingSwap { msg ->
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                    onResume()
+                }
+            }
+        }
+        builder.show()
+    }
+
+    private fun approveFirstPendingSwap(onDone: (String) -> Unit) {
+        val prefs = getSharedPreferences("ad_reward_prefs", android.content.Context.MODE_PRIVATE)
+        val pendingRaw = prefs.getString("pending_swaps", "")?.trim().orEmpty()
+        if (pendingRaw.isEmpty()) {
+            onDone("لا يوجد طلب تبديل معلق.")
+            return
+        }
+
+        val lines = pendingRaw.lines().filter { it.isNotBlank() }.toMutableList()
+        val first = lines.removeAt(0)
+        val parts = first.split(":")
+        if (parts.size < 3) {
+            onDone("صيغة الطلب غير صالحة.")
+            return
+        }
+
+        val code = parts[0]
+        val cost = parts[1].toIntOrNull() ?: 100
+        val addCents = parts[2].toIntOrNull() ?: 10
+
+        val currentPoints = prefs.getInt("points", 0)
+        if (currentPoints < cost) {
+            onDone("رصيد النقاط لا يكفي لاعتماد $code.")
+            return
+        }
+
+        val newPoints = currentPoints - cost
+        val newCents = prefs.getInt("usd_cents", 0) + addCents
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val oldLog = prefs.getString("history_log", "") ?: ""
+        val usdAdded = String.format(java.util.Locale.US, "%.2f", addCents / 100.0)
+        val statusLine = "[$stamp] تم التبديل ($code): -$cost نقطة -> +$$usdAdded"
+
+        prefs.edit()
+            .putInt("points", newPoints)
+            .putInt("usd_cents", newCents)
+            .putString("pending_swaps", lines.joinToString("\n"))
+            .putString("last_swap_status", "تم التبديل ($code) +$$usdAdded")
+            .putString("history_log", "$statusLine\n$oldLog".take(4000))
+            .apply()
+
+        onDone("تم التبديل للطلب $code وإضافة $$usdAdded إلى رصيد الدولار.")
     }
 }
