@@ -216,6 +216,13 @@ class MainActivity : AppCompatActivity() {
                     }
                     .show()
             }
+            .setNeutralButton("اعتماد الكل") { _, _ ->
+                approveAllPendingSwaps { msg ->
+                    renderStats()
+                    tvStatus.text = msg
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
             .setNegativeButton("إغلاق", null)
             .show()
     }
