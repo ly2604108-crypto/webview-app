@@ -524,4 +524,119 @@ class MainActivity : AppCompatActivity() {
 
         onDone("تم التبديل للطلب $code وإضافة $$usdAdded إلى رصيد الدولار.")
     }
+
+    private fun approveAllPendingSwaps(onDone: (String) -> Unit) {
+        val prefs = getSharedPreferences("ad_reward_prefs", android.content.Context.MODE_PRIVATE)
+        val pendingRaw = prefs.getString("pending_swaps", "")?.trim().orEmpty()
+        if (pendingRaw.isEmpty()) {
+            onDone("لا توجد طلبات تبديل معلقة.")
+            return
+        }
+
+        val lines = pendingRaw.lines().filter { it.isNotBlank() }.toMutableList()
+        var currentPoints = prefs.getInt("points", 0)
+        var currentCents = prefs.getInt("usd_cents", 0)
+        val remaining = mutableListOf<String>()
+        val approvedSummaries = mutableListOf<String>()
+        var totalDeducted = 0
+        var totalAddedCents = 0
+
+        for (line in lines) {
+            val parts = line.split(":")
+            if (parts.size < 3) {
+                remaining.add(line)
+                continue
+            }
+            val code = parts[0]
+            val cost = parts[1].toIntOrNull() ?: 100
+            val addCents = parts[2].toIntOrNull() ?: 10
+
+            if (currentPoints >= cost) {
+                currentPoints -= cost
+                currentCents += addCents
+                totalDeducted += cost
+                totalAddedCents += addCents
+                approvedSummaries.add(code)
+            } else {
+                remaining.add(line)
+            }
+        }
+
+        if (approvedSummaries.isEmpty()) {
+            onDone("رصيد النقاط لا يكفي لاعتماد أي طلب معلق.")
+            return
+        }
+
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val oldLog = prefs.getString("history_log", "") ?: ""
+        val usdAdded = String.format(java.util.Locale.US, "%.2f", totalAddedCents / 100.0)
+        val statusLine = "[$stamp] اعتماد جماعي (${approvedSummaries.size} طلب): -$totalDeducted نقطة -> +$$usdAdded"
+
+        prefs.edit()
+            .putInt("points", currentPoints)
+            .putInt("usd_cents", currentCents)
+            .putString("pending_swaps", remaining.joinToString("\n"))
+            .putString("last_swap_status", "تم اعتماد ${approvedSummaries.size} طلب (+$$usdAdded)")
+            .putString("history_log", "$statusLine\n$oldLog".take(4000))
+            .apply()
+
+        val leftNote = if (remaining.isNotEmpty()) " (تبقّى ${remaining.size} طلب)" else ""
+        onDone("تم اعتماد ${approvedSummaries.size} طلب وإضافة $$usdAdded$leftNote.")
+    }
+
+    private fun createCustomSwapRequest(requestedPoints: Int): String {
+        val unitCost = redeemCostPoints().coerceAtLeast(1)
+        if (requestedPoints < unitCost || requestedPoints % unitCost != 0) {
+            return "أدخل مبلغاً من مضاعفات $unitCost نقطة."
+        }
+        val currentPoints = prefs.getInt("points", 0)
+        if (currentPoints < requestedPoints) {
+            return "رصيد النقاط غير كافٍ لطلب $requestedPoints نقطة."
+        }
+        val units = requestedPoints / unitCost
+        val addCents = units * 10
+        val code = "SWP-" + (100000..999999).random()
+        val existing = prefs.getString("pending_swaps", "")?.trim().orEmpty()
+        val newEntry = "$code:$requestedPoints:$addCents"
+        val updated = if (existing.isEmpty()) newEntry else "$existing\n$newEntry"
+
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val oldLog = prefs.getString("history_log", "") ?: ""
+        val usdText = String.format(java.util.Locale.US, "%.2f", addCents / 100.0)
+        val logLine = "[$stamp] طلب تبديل ($code): $requestedPoints نقطة -> $$usdText (قيد المراجعة)"
+
+        prefs.edit()
+            .putString("pending_swaps", updated)
+            .putString("history_log", "$logLine\n$oldLog".take(4000))
+            .apply()
+        return "تم إنشاء طلب التبديل $code ($requestedPoints نقطة -> $$usdText)."
+    }
+
+    private fun showCustomSwapDialog() {
+        val unitCost = redeemCostPoints().coerceAtLeast(1)
+        val input = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = "مثال: ${unitCost * 5} (مضاعفات $unitCost)"
+            setText(prefs.getInt("points", 0).let { pts ->
+                val mult = (pts / unitCost) * unitCost
+                if (mult >= unitCost) mult.toString() else unitCost.toString()
+            })
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("استبدال رصيد مخصص")
+            .setMessage("الرصيد الحالي: ${prefs.getInt("points", 0)} نقطة")
+            .setView(input)
+            .setPositiveButton("إرسال الطلب") { _, _ ->
+                val pts = input.text.toString().trim().toIntOrNull() ?: 0
+                val msg = createCustomSwapRequest(pts)
+                renderStats()
+                tvStatus.text = msg
+                android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
 }
