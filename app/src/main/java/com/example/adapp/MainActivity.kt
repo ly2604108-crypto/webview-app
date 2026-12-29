@@ -199,13 +199,22 @@ class MainActivity : AppCompatActivity() {
                 renderStats()
                 tvStatus.text = "تم حفظ إعدادات المسؤول."
             }
-            .setNeutralButton("اعتماد التبديلات") { _, _ -> showAdminSwapApprovalDialog() }
-            .setNeutralButton("تصفير عدّاد اليوم") { _, _ ->
-                prefs.edit().putInt("ads_today", 0).putLong("cooldown_until", 0L).apply()
-                btnShowAd.isEnabled = true
-                btnShowAd.text = "مشاهدة إعلان المكافأة"
-                renderStats()
-                tvStatus.text = "تم تصفير عدّاد إعلانات اليوم."
+            .setNeutralButton("إجراءات المسؤول") { _, _ ->
+                val actions = arrayOf("اعتماد التبديلات المعلقة", "تصفير عدّاد اليوم")
+                AlertDialog.Builder(this)
+                    .setTitle("إجراءات المسؤول")
+                    .setItems(actions) { _, which ->
+                        if (which == 0) {
+                            showAdminSwapApprovalDialog()
+                        } else {
+                            prefs.edit().putInt("ads_today", 0).putLong("cooldown_until", 0L).apply()
+                            btnShowAd.isEnabled = true
+                            btnShowAd.text = "مشاهدة إعلان المكافأة"
+                            renderStats()
+                            tvStatus.text = "تم تصفير عدّاد إعلانات اليوم."
+                        }
+                    }
+                    .show()
             }
             .setNegativeButton("إغلاق", null)
             .show()
